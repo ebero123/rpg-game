@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aethel: The Shattered Keystone - Interactive GDD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght=400;500;600&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Dark Leather / Ancient Gold -->
+    <!-- Application Structure Plan: A tabbed dashboard interface was chosen to logically segment the dense, hierarchical information of the Game Design Document. This structure allows users to focus on one system at a time (e.g., Characters, World, Skills) without overwhelming them with a single, long-scrolling page. The user flow is guided by a persistent top navigation bar, encouraging non-linear exploration. Interactive elements like filters for character classes and dropdowns for skill previews are used to "drill down" into details, making the complex relationships between game systems easier to understand. This task-oriented design is superior to mirroring the report's linear structure for usability and information synthesis. -->
+    <!-- Visualization & Content Choices: 
+        - Overview (Text): Goal: Inform. Method: Styled text blocks for the core concept. Justification: Sets the narrative stage effectively.
+        - Characters (Interactive List/Detail View): Goal: Organize & Compare. Method: JS-powered tabs and a detail panel to display species and the multi-tiered class system. Interaction: Click to filter and view details. Justification: Manages the complexity of 13 classes by showing one at a time, preventing information overload.
+        - World Progression (Interactive Timeline): Goal: Show Change/Process. Method: A vertical timeline built with HTML/Tailwind. Interaction: Click to expand details. Justification: Intuitively represents the linear, level-gated progression through the game's kingdoms.
+        - Skills Progression (Dynamic Card Display): Goal: Show Change & Compare. Method: A dropdown menu filters a display of ability cards. Interaction: Select a class to see its unique ability evolution from Tier I to Tier IV. Justification: Clearly visualizes the core concept of spells growing "bigger and stronger" for each specific class.
+        - No traditional charts (Chart.js) were used as the source report contains no quantitative datasets. All visuals are structured HTML/CSS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #2c231e; /* Dark Leather/Cacao for game look */
+            color: #FDF6E3; /* Light Parchment Text on dark background */
+        }
+        .font-cinzel {
+            font-family: 'Cinzel', serif;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+            color: #E8DAB2; /* Light text for nav links */
+        }
+        .nav-link.active, .nav-link:hover {
+            color: #D3AF37; /* Gold */
+            border-bottom-color: #D3AF37;
+        }
+        .tab-button {
+            transition: all 0.3s ease;
+            color: #FDF6E3; /* Light text on dark button group */
+            background-color: #4A3721;
+            border-color: #D3AF3730;
+        }
+        .tab-button.active {
+            background-color: #D3AF37;
+            color: #2c231e; /* Dark text on gold active button */
+        }
+        .card {
+            background-color: #3e2b21; /* Slightly lighter dark background for cards */
+            color: #FDF6E3; /* Light text inside cards */
+            border: 1px solid #D3AF3730; /* Subtle gold border */
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0 20px rgba(211, 175, 55, 0.5); /* Gold shadow on hover */
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #D3AF37;
+            border: 3px solid #2c231e; /* Dark border on gold dot */
+            z-index: 1;
+        }
+        .timeline-line {
+            position: absolute;
+            left: -21px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #6d5b4e; /* Visible line on dark background */
+        }
+        /* Color overrides for contrast on dark theme */
+        .text-amber-900 { color: #D3AF37; } /* Gold */
+        .text-amber-900\/80 { color: #E8DAB2; } /* Creamy white */
+        .text-yellow-700 { color: #D3AF37; } /* Gold */
+
+        /* Specific text color adjustments for the dark background */
+        .bg-yellow-200 { background-color: #f7d877 !important; }
+        .text-yellow-800 { color: #4a3721 !important; }
+        .bg-green-200 { background-color: #a8dadc !important; }
+        .text-green-800 { color: #1d3557 !important; }
+        .bg-blue-200 { background-color: #90b8f8 !important; }
+        .text-blue-800 { color: #2a6f9f !important; }
+        .bg-gray-200 { background-color: #c4c4c4 !important; }
+        .text-gray-800 { color: #333333 !important; }
+        .bg-purple-200 { background-color: #e0b0ff !important; }
+        .text-purple-800 { color: #5a189a !important; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="container mx-auto p-4 md:p-8">
+        
+        <header class="text-center mb-8">
+            <h1 class="font-cinzel text-4xl md:text-6xl font-bold text-amber-300">Aethel</h1>
+            <h2 class="font-cinzel text-2xl md:text-3xl text-amber-400">The Shattered Keystone</h2>
+            <p class="text-sm mt-2 text-amber-300">An Interactive Game Design Document</p>
+        </header>
+
+        <nav class="flex justify-center items-center border-b-2 border-amber-800/20 mb-8 flex-wrap">
+            <a href="#overview" class="nav-link text-lg font-cinzel p-4 active">Overview</a>
+            <a href="#characters" class="nav-link text-lg font-cinzel p-4">Characters</a>
+            <a href="#world" class="nav-link text-lg font-cinzel p-4">World Progression</a>
+            <a href="#gameplay" class="nav-link text-lg font-cinzel p-4">Gameplay</a>
+            <a href="#skills" class="nav-link text-lg font-cinzel p-4">Skills</a>
+        </nav>
+
+        <main>
+            <!-- Overview Section -->
+            <section id="overview" class="content-section space-y-6">
+                <div class="card p-6 rounded-lg">
+                    <h3 class="font-cinzel text-2xl font-bold mb-4 text-amber-400">Core Concept</h3>
+                    <p class="text-base leading-relaxed"><strong>Aethel: The Shattered Keystone</strong> is a 3D Open-World Action RPG set in a high-fantasy world recently fractured into four major, mutually hostile elemental kingdoms. This occurred following the destruction of a powerful artifact, the Keystone of Harmony. The application you're viewing provides an interactive way to explore the foundational design of this world, its heroes, and their abilities.</p>
+                </div>
+                <div class="card p-6 rounded-lg">
+                    <h3 class="font-cinzel text-2xl font-bold mb-4 text-amber-400">Core Storyline</h3>
+                    <p class="text-base leading-relaxed">The player is a descendant of the ancient Order of Wardens, the only individuals capable of wielding <strong>Aetherial Resonance</strong>. The destruction of the Keystone created powerful elemental rifts, physically sealing the kingdoms off from one another and corrupting the environment. The player's main objective is to travel through the four hostile realms, gather the fragmented pieces of the Keystone, and reforge it to unify Aethel before the world collapses into pure elemental chaos.</p>
+                </div>
+            </section>
+
+            <!-- Characters Section -->
+            <section id="characters" class="content-section hidden">
+                <div class="text-center mb-6">
+                    <h3 class="font-cinzel text-3xl font-bold text-amber-400">Character Options</h3>
+                    <p class="mt-2 text-md max-w-2xl mx-auto">Characters in Aethel are defined by their Species, which grants a passive bonus, and their Class, which dictates their combat style. Explore the various options available to the player, including rare and hidden classes that must be unlocked through great deeds.</p>
+                </div>
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <div class="lg:w-1/3 space-y-4">
+                        <div id="species-list" class="space-y-4"></div>
+                        <div class="flex justify-center rounded-md shadow-sm" role="group">
+                          <button type="button" class="tab-button px-4 py-2 text-sm font-medium rounded-l-lg active" data-filter="Normal">Normal</button>
+                          <button type="button" class="tab-button px-4 py-2 text-sm font-medium border-t border-b" data-filter="Rare">Rare</button>
+                          <button type="button" class="tab-button px-4 py-2 text-sm font-medium rounded-r-lg" data-filter="Hidden">Hidden</button>
+                        </div>
+                        <div id="class-list" class="space-y-2 max-h-96 overflow-y-auto pr-2"></div>
+                    </div>
+                    <div id="character-detail" class="lg:w-2/3 card p-6 rounded-lg min-h-[300px]">
+                        <p class="text-center text-amber-300/70">Select a Species or Class to view details.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- World Progression Section -->
+            <section id="world" class="content-section hidden">
+                <div class="text-center mb-12">
+                    <h3 class="font-cinzel text-3xl font-bold text-amber-400">World Progression</h3>
+                    <p class="mt-2 text-md max-w-2xl mx-auto">Aethel is divided into four main kingdoms, each sealed by an elemental rift. Access is level-gated and tied to the player's Aetherial Resonance. Successfully restoring one kingdom grants the power needed to enter the next, more dangerous realm.</p>
+                </div>
+                <div class="relative w-full max-w-3xl mx-auto pl-8">
+                    <div class="timeline-line"></div>
+                    <div id="kingdom-timeline" class="space-y-12"></div>
+                </div>
+            </section>
+
+            <!-- Gameplay Section -->
+            <section id="gameplay" class="content-section hidden">
+                 <div class="text-center mb-8">
+                    <h3 class="font-cinzel text-3xl font-bold text-amber-400">Core Gameplay Mechanics</h3>
+                    <p class="mt-2 text-md max-w-2xl mx-auto">These mechanics form the foundation of the player's experience in Aethel, emphasizing dynamic combat, deep exploration, and meaningful interaction with the world.</p>
+                </div>
+                <div id="gameplay-mechanics" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </section>
+            
+            <!-- Skills Section -->
+            <section id="skills" class="content-section hidden">
+                 <div class="text-center mb-8">
+                    <h3 class="font-cinzel text-3xl font-bold text-amber-400">Skill & Spell Progression</h3>
+                    <p class="mt-2 text-md max-w-2xl mx-auto">As a Warden's Aetherial Resonance grows, their abilities evolve, becoming dramatically more powerful. Each class has a unique set of skills that transform at key level thresholds, changing in function and spectacle. Select a class below to see how one of its core abilities evolves.</p>
+                </div>
+                <div class="max-w-md mx-auto mb-8">
+                    <select id="class-skill-selector" class="w-full p-3 rounded-md border border-amber-600/50 bg-[#3e2b21] focus:ring-2 focus:ring-yellow-600 outline-none">
+                    </select>
+                </div>
+                <div id="skill-progression-display" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+    const gameData = {
+        species: [
+            { name: 'Human', trait: 'Adaptability', context: 'Descendants of the original inhabitants; naturally versatile and resilient to changing environments.', bonus: '+5% Experience Gain (Leveling Speed)' },
+            { name: 'Dwarf', trait: 'Earthborn Resilience', context: 'Hailing from deep beneath The Iron Marches, known for their powerful physiques and defense.', bonus: '+10% Physical Defense' },
+            { name: 'Elf', trait: 'Aetherial Grace', context: 'Closely attuned to the world\'s latent magic, granting them increased focus and arcane sensitivity.', bonus: '+5% Elemental Damage Output' },
+            { name: 'Draken', trait: 'Keystone Kinship', context: 'A rare, ancient species tied directly to the Keystone\'s original energy; highly mobile and energetic.', bonus: '+10% Stamina/Energy Regeneration Rate' }
+        ],
+        classes: [
+            { name: 'Grave Warden', type: 'Normal', role: 'Melee Tank/Defender', mechanic: 'High physical defense and health; uses powerful counter-attacks and shields.', focus: 'Earth' },
+            { name: 'Sky Weaver', type: 'Normal', role: 'Ranged DPS/Control', mechanic: 'Focuses on speed, long-range targeting, and electric or wind spells.', focus: 'Air' },
+            { name: 'Shadow Runner', type: 'Normal', role: 'Stealth/Exploration', mechanic: 'Uses invisibility, traps, and quick critical strikes to exploit weak points.', focus: 'Fire (Cinder)' },
+            { name: 'Tide Caller', type: 'Normal', role: 'Support/Healer', mechanic: 'Mid-range caster focusing on regenerative barriers and area-of-effect healing.', focus: 'Water' },
+            { name: 'Blade Dancer', type: 'Normal', role: 'Melee DPS/Combo', mechanic: 'Focuses on high-speed dual-wielding, mobility, and building combo chains.', focus: 'Neutral/Aether' },
+            { name: 'Rune Forger', type: 'Normal', role: 'Utility/Hybrid', mechanic: 'Places elemental totems that provide buffs, debuffs, and mid-range projectile attacks.', focus: 'Earth/Fire' },
+            { name: 'Void Seeker', type: 'Rare', role: 'Arcane DPS/Glass Cannon', mechanic: 'Wields forbidden, unstable Aetherial magic; trades defense for massive, risky power spikes.', unlock: 'Discover and decipher the "Ancient Runic Codex" in The Sunken Valley (Level 15+ quest).' },
+            { name: 'Stone Shaper', type: 'Rare', role: 'Hybrid Tank/Builder', mechanic: 'Manipulates the earth directly to create temporary cover, bridges, and earthen shields in combat.', unlock: 'Achieve Exalted Reputation with the Dwarven High Council in The Iron Marches.' },
+            { name: 'Keystone Herald', type: 'Hidden', role: 'Ultimate Hybrid/Warden', mechanic: 'Can temporarily manifest the power of all four elemental fragments simultaneously.', unlock: 'Reforge the Keystone (Main Story Completion) and reach Level 50.' },
+            { name: 'Chrono Shift', type: 'Hidden', role: 'Time Control/Utility', mechanic: 'Focuses on manipulating the flow of time (resetting cooldowns, slowing enemies, brief invulnerability).', unlock: 'Defeat the Temporal Anomaly secret boss located in The Whispering Deep.' },
+            { name: 'Soul Binder', type: 'Hidden', role: 'Pet Master/Control', mechanic: 'Can permanently bond with and command powerful, defeated elite monsters as companion units.', unlock: 'Complete 10 Unique Regional Bounties (1 from each major zone) and sacrifice a Legendary Weapon.' },
+            { name: 'Arcane Artificer', type: 'Hidden', role: 'Ranged Utility/Debuff', mechanic: 'Uses complex, crafted devices, bombs, and temporary automatons to bypass defenses.', unlock: 'Max out the Crafting and Gathering skill lines (Level 5) and find the four highly specific Schematics of the Ancients in Level 40+ zones.' },
+            { name: 'Blood Weaver', type: 'Hidden', role: 'Melee DPS/Life Steal', mechanic: 'High-risk melee fighter; trades personal health for powerful attacks that heal based on damage dealt.', unlock: 'Defeat the optional Four Blood Ritualists minibosses scattered across the world (one in each kingdom) and complete a solo Trial of Sacrifice at Level 45.' }
+        ],
+        kingdoms: [
+             { name: 'The Sunken Valley', level: '1 - 10', theme: 'Starting Zone. Lush, overgrown ruins of the old world, a safe haven where the Order of Wardens makes its last stand.', fragment: 'N/A', requirement: 'Player starting area.' },
+            { name: 'The Iron Marches', level: '10 - 20', theme: 'Earth/Metal. Deep canyons, ancient dwarven ruins, massive stone golems.', fragment: 'Fragment of Foundation', requirement: 'Reach Level 10 and complete the "Call to Arms" quest in The Sunken Valley.' },
+            { name: 'The Whispering Deep', level: '20 - 30', theme: 'Water/Ice. Flooded cities, bioluminescent caves, aggressive aquatic beasts.', fragment: 'Fragment of Flow', requirement: 'Reach Level 20 and defeat the Earth Keeper boss in The Iron Marches.' },
+            { name: 'The Crimson Desert', level: '30 - 40', theme: 'Fire/Magma. Volcanic wasteland, constantly shifting dunes, fire elementals.', fragment: 'Fragment of Fury', requirement: 'Reach Level 30 and defeat the Water Keeper boss in The Whispering Deep.' },
+            { name: 'The Zephyr Peaks', level: '40 - 50', theme: 'Air/Storm. Floating islands, dangerous vertical traversal, high winds, cloud giants.', fragment: 'Fragment of Breath', requirement: 'Reach Level 40 and defeat the Fire Keeper boss in The Crimson Desert.' }
+        ],
+        gameplay: [
+            { name: 'Exploration', description: 'Seamless open-world exploration (no loading screens between areas of a single kingdom). Requires vertical traversal tools (climbing, gliding, or specific class skills) appropriate for the 3D environment.' },
+            { name: 'Dynamic Combat', description: 'Real-time action combat with stamina management, dodges, parries, and class-specific abilities.' },
+            { name: 'Reputation System', description: 'Completing quests and making moral choices in each kingdom affects the player\'s reputation, unlocking unique vendors, equipment, and sub-quests.' },
+            { name: 'Crafting & Gathering', description: 'Players must gather materials unique to each kingdom\'s elemental theme to craft high-tier gear essential for survival in the next tier of hostile environment.' },
+            { name: 'Multiplayer', description: 'Allow up to four players to explore the world and complete main story quests together seamlessly, dynamically scaling enemy difficulty based on the party size.' }
+        ],
+        skills: [
+            { className: 'Grave Warden', ability: 'Earthen Bulwark', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'Creates a small stone shield, reducing incoming damage from the front for 3s.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Shield now reflects 50% damage back to attackers and staggers light enemies.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Creates a massive, permanent earthen wall that blocks projectiles and provides cover (until manually destroyed).'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Colossus Form: Taunts all enemies in a large radius, gaining 90% damage reduction and generating continuous aggro for 5s.'}
+            ]},
+            { className: 'Sky Weaver', ability: 'Chain Lightning', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'A single lightning bolt deals moderate damage to one target.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Chains to hit up to three nearby targets, applying a brief Slow debuff to each.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Becomes a focused Lightning Storm AoE over 5 seconds, dealing continuous damage and applying a high Stun chance.'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Thunderhead Summon: Summons a permanent, localized Thunderhead that strikes random enemies within a large radius for 60s.'}
+            ]},
+            { className: 'Shadow Runner', ability: 'Phantom Step', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'A short-range forward dash that breaks enemy targeting.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Dash now grants 1s of full invisibility and leaves a harmless shadow decoy that draws enemy attacks.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Dash is replaced by a global blink, allowing instant teleportation to any revealed enemy or location within the current zone.'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Shadow Clones: Generates 3 Shadow Clones that mirror all of the player\'s attacks and movement for 10s, multiplying damage output.'}
+            ]},
+            { className: 'Tide Caller', ability: 'Healing Mist', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'Heals a single target (or self) for a small, instant amount.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Heals the primary target and applies a HoT (Heal over Time) aura to all allies nearby for 5s.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Water Totem: Summons a large, stationary Totem that constantly heals all allies in a massive radius until destroyed or duration expires.'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Tidal Bubble: Creates a temporary, protective bubble around the entire party that grants 4s of total invulnerability and cleanses all debuffs.'}
+            ]},
+            { className: 'Blade Dancer', ability: 'Whirlwind Strike', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'A simple spin attack, hitting nearby enemies once for moderate physical damage.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Hits 3 times and restores a significant amount of Stamina on each successful hit.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Creates a prolonged cyclone of blades that pulls enemies inward, hitting them repeatedly over 4s.'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Aetherial Rift: The attack leaves a residual Aetherial Rift on the battlefield, dealing sustained, neutral damage to all enemies inside for 12s.'}
+            ]},
+            { className: 'Rune Forger', ability: 'Fire Totem', tiers: [
+                { name: 'T-I (L1) Initiate', desc: 'Places a small totem that shoots 1 fire projectile every 3s.'},
+                { name: 'T-II (L10) Ascendant', desc: 'Totem now shoots 3 projectiles simultaneously and applies a minor Burn DoT (Damage over Time) to targets.'},
+                { name: 'T-III (L20) Keystone Weaver', desc: 'Places a massive, empowered totem that casts a slow-moving, large Fireball that detonates on impact in a major AoE.'},
+                { name: 'T-IV (L30) Fragment Master', desc: 'Elemental Nexus: Places a permanent, static Nexus that cycles through all four elements, providing a different, massive AoE effect (Stun, Freeze, Burn, Knockback) every 5s.'}
+            ]}
+        ]
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const navLinks = document.querySelectorAll('.nav-link');
+        const contentSections = document.querySelectorAll('.content-section');
+        
+        function switchTab(hash) {
+            navLinks.forEach(link => {
+                link.classList.toggle('active', link.hash === hash);
+            });
+            contentSections.forEach(section => {
+                section.classList.toggle('hidden', section.id !== hash.substring(1));
+            });
+        }
+
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const hash = e.currentTarget.hash;
+                window.location.hash = hash;
+                switchTab(hash);
+            });
+        });
+        
+        const initialHash = window.location.hash || '#overview';
+        switchTab(initialHash);
+        
+        // Characters Section Logic
+        const speciesList = document.getElementById('species-list');
+        const classList = document.getElementById('class-list');
+        const characterDetail = document.getElementById('character-detail');
+        const classFilterButtons = document.querySelectorAll('.tab-button');
+
+        function renderSpecies() {
+            speciesList.innerHTML = gameData.species.map(s => `
+                <div class="card p-4 rounded-md cursor-pointer" data-type="species" data-name="${s.name}">
+                    <h4 class="font-bold font-cinzel">${s.name}</h4>
+                    <p class="text-sm text-amber-900/80">${s.trait}</p>
+                </div>
+            `).join('');
+        }
+
+        function renderClasses(filter = 'Normal') {
+            classList.innerHTML = gameData.classes
+                .filter(c => c.type === filter)
+                .map(c => `
+                    <div class="p-3 rounded-md cursor-pointer hover:bg-[#58452D] text-[#FDF6E3]" data-type="class" data-name="${c.name}">
+                        <h5 class="font-semibold">${c.name}</h5>
+                        <p class="text-xs text-amber-900/80">${c.role}</p>
+                    </div>
+                `).join('');
+        }
+        
+        function showDetails(type, name) {
+            let content = '';
+            if (type === 'species') {
+                const s = gameData.species.find(sp => sp.name === name);
+                content = `
+                    <h3 class="font-cinzel text-2xl font-bold mb-2 text-amber-400">${s.name}</h3>
+                    <div class="mb-4">
+                        <span class="inline-block bg-yellow-200 text-yellow-800 text-xs font-semibold mr-2 px-2.5 py-0.5 rounded-full">${s.trait}</span>
+                        <span class="inline-block bg-green-200 text-green-800 text-xs font-semibold mr-2 px-2.5 py-0.5 rounded-full">${s.bonus}</span>
+                    </div>
+                    <p class="text-base leading-relaxed">${s.context}</p>
+                `;
+            } else if (type === 'class') {
+                const c = gameData.classes.find(cl => cl.name === name);
+                content = `
+                    <h3 class="font-cinzel text-2xl font-bold mb-2 text-amber-400">${c.name}</h3>
+                     <div class="mb-4 flex flex-wrap gap-2">
+                        <span class="inline-block bg-blue-200 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">${c.type} Class</span>
+                        <span class="inline-block bg-gray-200 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">${c.role}</span>
+                        <span class="inline-block bg-purple-200 text-purple-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">Focus: ${c.focus}</span>
+                    </div>
+                    <p class="text-base leading-relaxed mb-4">${c.mechanic}</p>
+                    ${c.unlock ? `<div class="border-t border-amber-800/20 pt-4 mt-4"><strong class="text-amber-900">Unlock Method:</strong><p class="text-sm italic">${c.unlock}</p></div>` : ''}
+                `;
+            }
+            characterDetail.innerHTML = content;
+        }
+
+        classFilterButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                classFilterButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+                renderClasses(button.dataset.filter);
+            });
+        });
+
+        document.getElementById('characters').addEventListener('click', (e) => {
+            const target = e.target.closest('[data-type]');
+            if (target) {
+                showDetails(target.dataset.type, target.dataset.name);
+            }
+        });
+        
+        renderSpecies();
+        renderClasses();
+
+        // World Progression Logic
+        const kingdomTimeline = document.getElementById('kingdom-timeline');
+        kingdomTimeline.innerHTML = gameData.kingdoms.map(k => `
+            <div class="relative timeline-item pb-8">
+                <div class="card p-6 rounded-lg ml-4">
+                    <p class="text-sm font-bold text-yellow-700">Level: ${k.level}</p>
+                    <h4 class="font-cinzel text-xl font-bold mb-2">${k.name}</h4>
+                    <p class="text-sm mb-3">${k.theme}</p>
+                    <div class="text-xs border-t border-amber-800/20 pt-2">
+                        <strong>Access:</strong> ${k.requirement}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        // Gameplay Mechanics Logic
+        const gameplayMechanics = document.getElementById('gameplay-mechanics');
+        gameplayMechanics.innerHTML = gameData.gameplay.map(m => `
+            <div class="card p-6 rounded-lg">
+                <h4 class="font-cinzel font-bold text-xl mb-3 text-amber-400">${m.name}</h4>
+                <p class="text-base leading-relaxed">${m.description}</p>
+            </div>
+        `).join('');
+        
+        // Skills Logic
+        const classSelector = document.getElementById('class-skill-selector');
+        const skillDisplay = document.getElementById('skill-progression-display');
+        
+        gameData.skills.forEach(skill => {
+            const option = document.createElement('option');
+            option.value = skill.className;
+            option.textContent = skill.className;
+            classSelector.appendChild(option);
+        });
+        
+        function renderSkillProgression(className) {
+            const skill = gameData.skills.find(s => s.className === className);
+            if (!skill) return;
+            skillDisplay.innerHTML = `
+                <h3 class="md:col-span-2 lg:col-span-4 font-cinzel text-xl text-center">Core Ability: <span class="font-bold text-amber-400">${skill.ability}</span></h3>
+                ${skill.tiers.map(tier => `
+                    <div class="card p-5 rounded-lg">
+                        <h5 class="font-bold font-cinzel text-amber-400">${tier.name}</h5>
+                        <p class="text-sm mt-2">${tier.desc}</p>
+                    </div>
+                `).join('')}
+            `;
+        }
+        
+        classSelector.addEventListener('change', (e) => {
+            renderSkillProgression(e.target.value);
+        });
+
+        renderSkillProgression(classSelector.value);
+    });
+    </script>
+</body>
+</html>
