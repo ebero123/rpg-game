@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Media Organizer: Movies, Anime, Series</title>
+  <style>
+    :root {
+      --bg: #0f172a;        /* slate-900 */
+      --panel: #111827;     /* gray-900 */
+      --panel-2: #0b1220;   /* darker */
+      --text: #e5e7eb;      /* gray-200 */
+      --muted: #94a3b8;     /* slate-400 */
+      --accent: #22d3ee;    /* cyan-400 */
+      --accent-2: #a78bfa;  /* violet-400 */
+      --ok: #34d399;        /* green-400 */
+      --danger: #fb7185;    /* rose-400 */
+      --warn: #fbbf24;      /* amber-400 */
+      --border: #1f2937;    /* gray-800 */
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      background: linear-gradient(180deg, var(--bg), #0b1020 60%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      line-height: 1.35;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+    header { display:flex; align-items:center; justify-content:space-between; gap: 16px; margin-bottom: 20px; }
+    header h1 { font-size: clamp(20px, 3vw, 28px); margin: 0; letter-spacing: 0.3px; }
+    header .subtitle { color: var(--muted); font-size: 13px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: 360px 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.02);
+    }
+    .card header { padding: 16px 18px; border-bottom: 1px solid var(--border); }
+    .card header h2 { margin: 0; font-size: 16px; letter-spacing: 0.2px; }
+    .card .body { padding: 16px 18px; }
+
+    .form-row { display:flex; gap: 10px; flex-wrap: wrap; }
+    .field { flex: 1 1 140px; min-width: 140px; }
+    .field label { display:block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    .field input[type="number"] { -moz-appearance: textfield; }
+    .field input[type="number"]::-webkit-outer-spin-button,
+    .field input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    .actions { display:flex; gap: 10px; align-items:center; }
+    button {
+      background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
+      color: white;
+      border: 1px solid #1f3d9d;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    button.secondary { background: #0b1220; border-color: var(--border); color: var(--text); }
+    button.danger { background: linear-gradient(180deg, #be123c, #7f1d1d); border-color: #831843; }
+    button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .section-title {
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 0 2px; margin: 14px 0 8px;
+      color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.9px;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+    .lang-tabs { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (min-width: 620px) { .lang-tabs { grid-template-columns: repeat(4, 1fr); } }
+
+    .pill { display:inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
+    .pill.accent { color: var(--accent); border-color: rgba(34, 211, 238, 0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+
+    .empty {
+      color: var(--muted); font-size: 13px; padding: 10px 2px;
+    }
+    .hr { height: 1px; background: var(--border); margin: 10px 0; border-radius: 1px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Media Organizer</h1>
+        <div class="subtitle">Quickly file Movies by language, and track Anime/Series seasons & episodes.</div>
+      </div>
+      <div class="actions">
+        <button id="exportBtn" class="secondary" title="Export backup JSON">Export</button>
+        <input id="importInput" type="file" accept="application/json" style="display:none" />
+        <button id="importBtn" class="secondary" title="Import from backup">Import</button>
+        <button id="resetBtn" class="danger" title="Clear all data">Reset</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Input form -->
+      <section class="card">
+        <header><h2>Add New</h2></header>
+        <div class="body">
+          <form id="entryForm">
+            <div class="form-row">
+              <div class="field">
+                <label for="type">Type</label>
+                <select id="type" required>
+                  <option value="movie">Movie</option>
+                  <option value="anime">Anime</option>
+                  <option value="series">Series</option>
+                </select>
+              </div>
+              <div class="field" style="flex: 2 1 220px;">
+                <label for="title">Title</label>
+                <input id="title" type="text" placeholder="e.g., Spirited Away" minlength="1" required />
+              </div>
+            </div>
+
+            <div class="form-row" id="movieRow">
+              <div class="field">
+                <label for="language">Language (Movies)</label>
+                <select id="language">
+                  <option value="english">English</option>
+                  <option value="hindi">Hindi</option>
+                  <option value="korean">Korean</option>
+                  <option value="japanese">Japanese</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row" id="seasonRow" style="display:none">
+              <div class="field">
+                <label for="season">Season</label>
+                <input id="season" type="number" min="1" step="1" placeholder="1" />
+              </div>
+              <div class="field">
+                <label for="episode">Episode</label>
+                <input id="episode" type="number" min="1" step="1" placeholder="1" />
+              </div>
+              <div class="field" style="align-self:flex-end; color: var(--muted); font-size: 12px;">
+                <span class="pill warn">For Anime & Series only</span>
+              </div>
+            </div>
+
+            <div class="hr"></div>
+            <div class="actions">
+              <button type="submit">Add</button>
+              <button type="button" id="demoBtn" class="secondary">Add demo data</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right: Tables -->
+      <section class="card">
+        <header><h2>Library</h2></header>
+        <div class="body">
+          <div class="section-title"><span>Movies</span><span class="pill">By language</span></div>
+          <div class="lang-tabs">
+            <div>
+              <div class="section-title"><span>English</span><span id="count-movies-english" class="pill"></span></div>
+              <div id="table-movies-english"></div>
+            </div>
+            <div>
+              <div class="section-title"><span>Hindi</span><span id="count-movies-hindi" class="pill"></span></div>
+              <div id="table-movies-hindi"></div>
+            </div>
+            <div>
+              <div class="section-title"><span>Korean</span><span id="count-movies-korean" class="pill"></span></div>
+              <div id="table-movies-korean"></div>
+            </div>
+            <div>
+              <div class="section-title"><span>Japanese</span><span id="count-movies-japanese" class="pill"></span></div>
+              <div id="table-movies-japanese"></div>
+            </div>
+          </div>
+
+          <div class="section-title"><span>Anime</span><span id="count-anime" class="pill"></span></div>
+          <div id="table-anime"></div>
+
+          <div class="section-title"><span>Series</span><span id="count-series" class="pill"></span></div>
+          <div id="table-series"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ------- Data Layer (localStorage) -------
+    const STORAGE_KEY = 'mediaData.v1';
+
+    const defaultData = () => ({
+      movies: { english: [], hindi: [], korean: [], japanese: [] },
+      anime: [],
+      series: []
+    });
+
+    function generateId() {
+      try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch {}
+      return 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    }
+
+    function getData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultData();
+        const parsed = JSON.parse(raw);
+        // Ensure structure
+        return {
+          movies: { english: [], hindi: [], korean: [], japanese: [], ...(parsed.movies || {}) },
+          anime: Array.isArray(parsed.anime) ? parsed.anime : [],
+          series: Array.isArray(parsed.series) ? parsed.series : [],
+        };
+      } catch {
+        return defaultData();
+      }
+    }
+
+    function setData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function addMovie(title, languageKey) {
+      const data = getData();
+      const entry = { id: generateId(), title: title.trim(), addedAt: Date.now() };
+      data.movies[languageKey] = [...(data.movies[languageKey] || []), entry];
+      setData(data);
+    }
+
+    function addAnime(title, season, episode) {
+      const data = getData();
+      const entry = { id: generateId(), title: title.trim(), season, episode, addedAt: Date.now() };
+      data.anime = [...data.anime, entry];
+      setData(data);
+    }
+
+    function addSeries(title, season, episode) {
+      const data = getData();
+      const entry = { id: generateId(), title: title.trim(), season, episode, addedAt: Date.now() };
+      data.series = [...data.series, entry];
+      setData(data);
+    }
+
+    function deleteMovie(languageKey, id) {
+      const data = getData();
+      data.movies[languageKey] = (data.movies[languageKey] || []).filter(x => x.id !== id);
+      setData(data);
+    }
+    function deleteAnime(id) {
+      const data = getData();
+      data.anime = data.anime.filter(x => x.id !== id);
+      setData(data);
+    }
+    function deleteSeries(id) {
+      const data = getData();
+      data.series = data.series.filter(x => x.id !== id);
+      setData(data);
+    }
+
+    // ------- UI Helpers -------
+    function fmtDate(ts) {
+      try {
+        const d = new Date(ts);
+        return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch { return ''; }
+    }
+
+    function createTable(columns, rows) {
+      if (!rows || rows.length === 0) {
+        const div = document.createElement('div');
+        div.className = 'empty';
+        div.textContent = 'No entries yet';
+        return div;
+      }
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const trH = document.createElement('tr');
+      columns.forEach(c => {
+        const th = document.createElement('th');
+        th.textContent = c;
+        trH.appendChild(th);
+      });
+      thead.appendChild(trH);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        row.forEach(cell => {
+          const td = document.createElement('td');
+          if (cell instanceof Node) td.appendChild(cell); else td.textContent = cell;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      return table;
+    }
+
+    function makeActionButtons(items) {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.gap = '8px';
+      items.forEach(({ label, title, className, onClick }) => {
+        const btn = document.createElement('button');
+        btn.className = 'small ' + (className || 'secondary');
+        btn.type = 'button';
+        btn.textContent = label;
+        if (title) btn.title = title;
+        btn.addEventListener('click', onClick);
+        wrap.appendChild(btn);
+      });
+      return wrap;
+    }
+
+    // ------- Render -------
+    function render() {
+      const data = getData();
+
+      // Movies per language
+      ['english','hindi','korean','japanese'].forEach(lang => {
+        const target = document.getElementById('table-movies-' + lang);
+        target.innerHTML = '';
+        const list = (data.movies[lang] || []).slice().sort((a,b)=>a.title.localeCompare(b.title));
+        const rows = list.map(item => {
+          const actions = makeActionButtons([
+            { label: 'Delete', className: 'danger', title: 'Remove', onClick: () => { deleteMovie(lang, item.id); render(); } },
+          ]);
+          return [ item.title, fmtDate(item.addedAt), actions ];
+        });
+        const table = createTable(['Title', 'Added', 'Actions'], rows);
+        target.appendChild(table);
+        const counter = document.getElementById('count-movies-' + lang);
+        counter.textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+      });
+
+      // Anime
+      (function(){
+        const target = document.getElementById('table-anime');
+        target.innerHTML = '';
+        const list = data.anime.slice().sort((a,b)=> a.title.localeCompare(b.title));
+        const rows = list.map(item => {
+          const actions = makeActionButtons([
+            { label: 'Delete', className: 'danger', onClick: () => { deleteAnime(item.id); render(); } },
+          ]);
+          return [ item.title, String(item.season), String(item.episode), fmtDate(item.addedAt), actions ];
+        });
+        const table = createTable(['Title', 'Season', 'Episode', 'Added', 'Actions'], rows);
+        target.appendChild(table);
+        document.getElementById('count-anime').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+      })();
+
+      // Series
+      (function(){
+        const target = document.getElementById('table-series');
+        target.innerHTML = '';
+        const list = data.series.slice().sort((a,b)=> a.title.localeCompare(b.title));
+        const rows = list.map(item => {
+          const actions = makeActionButtons([
+            { label: 'Delete', className: 'danger', onClick: () => { deleteSeries(item.id); render(); } },
+          ]);
+          return [ item.title, String(item.season), String(item.episode), fmtDate(item.addedAt), actions ];
+        });
+        const table = createTable(['Title', 'Season', 'Episode', 'Added', 'Actions'], rows);
+        target.appendChild(table);
+        document.getElementById('count-series').textContent = list.length + ' item' + (list.length === 1 ? '' : 's');
+      })();
+    }
+
+    // ------- Form logic -------
+    const typeEl = document.getElementById('type');
+    const titleEl = document.getElementById('title');
+    const languageEl = document.getElementById('language');
+    const seasonEl = document.getElementById('season');
+    const episodeEl = document.getElementById('episode');
+
+    function updateFieldVisibility() {
+      const t = typeEl.value;
+      const isMovie = t === 'movie';
+      document.getElementById('movieRow').style.display = isMovie ? '' : 'none';
+      document.getElementById('seasonRow').style.display = isMovie ? 'none' : '';
+      seasonEl.required = !isMovie;
+      episodeEl.required = !isMovie;
+    }
+
+    typeEl.addEventListener('change', updateFieldVisibility);
+    updateFieldVisibility();
+
+    document.getElementById('entryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = typeEl.value;
+      const title = titleEl.value.trim();
+      if (!title) { titleEl.focus(); return; }
+
+      if (type === 'movie') {
+        const lang = languageEl.value;
+        addMovie(title, lang);
+      } else if (type === 'anime') {
+        const season = Math.max(1, parseInt(seasonEl.value || '1', 10));
+        const episode = Math.max(1, parseInt(episodeEl.value || '1', 10));
+        addAnime(title, season, episode);
+      } else if (type === 'series') {
+        const season = Math.max(1, parseInt(seasonEl.value || '1', 10));
+        const episode = Math.max(1, parseInt(episodeEl.value || '1', 10));
+        addSeries(title, season, episode);
+      }
+
+      // Reset minimal fields
+      titleEl.value = '';
+      if (type !== 'movie') { seasonEl.value = ''; episodeEl.value = ''; }
+
+      render();
+    });
+
+    // ------- Export/Import/Reset/Demo -------
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(getData(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'media-backup.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 500);
+    });
+
+    const importInput = document.getElementById('importInput');
+    document.getElementById('importBtn').addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', async () => {
+      const file = importInput.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text);
+        // naive validate
+        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid file');
+        setData({
+          movies: {
+            english: Array.isArray(parsed?.movies?.english) ? parsed.movies.english : [],
+            hindi: Array.isArray(parsed?.movies?.hindi) ? parsed.movies.hindi : [],
+            korean: Array.isArray(parsed?.movies?.korean) ? parsed.movies.korean : [],
+            japanese: Array.isArray(parsed?.movies?.japanese) ? parsed.movies.japanese : [],
+          },
+          anime: Array.isArray(parsed?.anime) ? parsed.anime : [],
+          series: Array.isArray(parsed?.series) ? parsed.series : [],
+        });
+        render();
+      } catch (e) {
+        alert('Failed to import. Please choose a valid backup JSON.');
+      } finally {
+        importInput.value = '';
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (!confirm('This will erase all your data in this browser. Continue?')) return;
+      setData(defaultData());
+      render();
+    });
+
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      const seed = defaultData();
+      seed.movies.english.push({ id: generateId(), title: 'Inception', addedAt: Date.now() });
+      seed.movies.hindi.push({ id: generateId(), title: '3 Idiots', addedAt: Date.now() });
+      seed.movies.korean.push({ id: generateId(), title: 'Parasite', addedAt: Date.now() });
+      seed.movies.japanese.push({ id: generateId(), title: 'Your Name', addedAt: Date.now() });
+      seed.anime.push({ id: generateId(), title: 'Attack on Titan', season: 4, episode: 16, addedAt: Date.now() });
+      seed.series.push({ id: generateId(), title: 'Breaking Bad', season: 3, episode: 7, addedAt: Date.now() });
+      setData(seed);
+      render();
+    });
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
